@@ -22,5 +22,14 @@ const config = {
   rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs'] }],
   assets: { directory: 'dist/client', run_worker_first: true },
 };
+const team = process.env.TM_ACCESS_TEAM_DOMAIN?.trim();
+const aud = process.env.TM_ACCESS_AUD?.trim();
+if (Boolean(team) !== Boolean(aud)) throw new Error('Set both Access build variables or neither.');
+if (team && aud) {
+  if (!/^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.cloudflareaccess\.com$/.test(team) ||
+      !/^[A-Za-z0-9_-]{16,128}$/.test(aud)) throw new Error('Invalid Cloudflare Access settings.');
+  config.vars.CF_ACCESS_TEAM_DOMAIN = team;
+  config.vars.CF_ACCESS_AUD = aud;
+}
 await writeFile('wrangler.staging.jsonc', JSON.stringify(config, null, 2) + '\n');
 console.log('Staging configuration generated. No deployment was performed.');
