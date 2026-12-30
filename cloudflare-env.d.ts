@@ -2,6 +2,8 @@ declare namespace Cloudflare {
   interface Env {
     BANGZ_EXTERNAL_DEPLOYMENT?: string;
     BANGZ_GATEWAY_SECRET?: string;
+    CF_ACCESS_TEAM_DOMAIN?: string;
+    CF_ACCESS_AUD?: string;
     TM_QUICKPAY_PRIVATE_KEY?: string;
     TM_QUICKPAY_ACCOUNT_ID?: string;
     TM_QUICKPAY_MERCHANT_ID?: string;
@@ -10,7 +12,6 @@ declare namespace Cloudflare {
     DB?: D1Database;
     APP_PASSWORD_PEPPER?: string;
     TM_ADMIN_EMAIL?: string;
-    TM_MAIL_TEST_RECIPIENT?: string;
     TM_TEST_MODE?: string;
     TM_SWISH_NUMBER?: string;
     QUICKPAY_API_KEY?: string;
