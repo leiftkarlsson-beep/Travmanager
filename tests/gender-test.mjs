@@ -1,0 +1,18 @@
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync,readdirSync} from "node:fs";
+import assert from "node:assert/strict";
+const db=new DatabaseSync(":memory:");const migrations=readdirSync("drizzle").filter(x=>x.endsWith(".sql")).sort();
+const run=f=>db.exec(readFileSync("drizzle/"+f,"utf8").replaceAll("--> statement-breakpoint",""));
+const genderMigration=migrations.find(f=>f.includes("sto_gender"));
+for(const f of migrations.slice(0,migrations.indexOf(genderMigration)))run(f);
+const rec=(id,mod,g)=>db.prepare("INSERT INTO records VALUES (?,?,?,?,?,?)").run(id,"stall",mod,"",JSON.stringify({name:"Häst",gender:g,notes:"Märr i äldre anteckning"}),"2026-01-01");
+rec("a","horses","Märr");rec("b","horses","MÄRR");rec("c","horses","Valack");rec("d","horses","Hingst");rec("e","horses","Sto");rec("f","training","Märr");
+db.prepare("INSERT INTO rd_links VALUES(?,?,?,?,?,?,?)").run("stall","demo:horse:basic","a","demo","basic",JSON.stringify({gender:"Märr",name:"Häst"}),"2026-01-01");
+run(genderMigration);run(genderMigration);
+const rows=db.prepare("SELECT * FROM records ORDER BY id").all();
+assert.deepEqual(rows.map(x=>JSON.parse(x.payload).gender),["Sto","Sto","Valack","Hingst","Sto","Märr"]);
+assert.ok(rows.every(x=>x.updated==="2026-01-01"&&JSON.parse(x.payload).notes==="Märr i äldre anteckning"));
+assert.equal(JSON.parse(db.prepare("SELECT snapshot FROM rd_links").get().snapshot).gender,"Sto");
+assert.ok(readFileSync("app/modules.ts","utf8").includes("Hingst,Sto,Valack"));
+assert.ok(!readFileSync("app/race-data-adapter.ts","utf8").includes('gender:"Märr"'));
+console.log("PASS: gender label, migration, import snapshot, notes and timestamps preserved");

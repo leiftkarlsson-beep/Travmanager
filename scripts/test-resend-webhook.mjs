@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {createHmac,randomBytes} from "node:crypto";
+import {resendWebhook,resendWebhookStatus} from "../worker/resend-webhook.mjs";
+const sqlite=new DatabaseSync(":memory:");const DB={prepare(sql){let params=[];return {bind(...p){params=p;return this},async run(){const r=sqlite.prepare(sql).run(...params);return {meta:{changes:Number(r.changes)}}},async first(){return sqlite.prepare(sql).get(...params)}}}};
+const key=randomBytes(32), env={DB,RESEND_WEBHOOK_SECRET:"whsec_"+key.toString("base64")},target="controller@inbound.bangz.se",now=Date.now(),ts=String(Math.floor(now/1000)),id="msg_test";
+const event={type:"email.received",data:{email_id:"12345678-1234-1234-1234-123456789abc",to:[target],subject:"private text"}};
+const body=JSON.stringify(event);
+function req(b=body,{timestamp=ts,eventId=id,sign=true,method="POST",sig,contentType="application/json"}={}){return new Request("https://example.test/api/webhooks/resend",{method,headers:{"content-type":contentType,"svix-id":eventId,"svix-timestamp":timestamp,"svix-signature":sig??(sign?"v1,"+createHmac("sha256",key).update(eventId+"."+timestamp+"."+b).digest("base64"):"v1,bad")},...(method==="POST"?{body:b}:{})})}
+const call=(r,e=env)=>resendWebhook(r,e,target,now);
+assert.equal((await call(req(),{DB})).status,503);
+assert.equal((await call(req(body,{method:"GET"}))).status,405);
+assert.equal((await call(req(body,{contentType:"text/plain"}))).status,415);
+assert.equal((await call(req(body,{sign:false}))).status,401);
+assert.equal((await call(req(body,{timestamp:String(Number(ts)-301)}))).status,401);
+assert.equal((await call(req(body,{timestamp:String(Number(ts)+301)}))).status,401);
+assert.equal((await call(req("not json"))).status,400);
+assert.equal((await call(req("x".repeat(262145)))).status,413);
+assert.equal((await call(req(JSON.stringify({...event,data:{...event.data,to:["other@inbound.bangz.se"]}})))).status,200);
+assert.equal((await resendWebhookStatus(env,target)).count,0);
+assert.deepEqual(await (await call(req())).json(),{ok:true,duplicate:false});
+assert.deepEqual(await (await call(req())).json(),{ok:true,duplicate:true});
+assert.deepEqual(await (await call(req(body,{eventId:"msg_other"}))).json(),{ok:true,duplicate:true});
+assert.equal((await resendWebhookStatus(env,target)).count,1);
+assert.deepEqual(Object.keys(sqlite.prepare("SELECT * FROM bangz_resend_webhook_events").get()).sort(),["email_id","event_id","received_at"]);
+assert.equal((await call(req(JSON.stringify({type:"email.sent"})))).status,200);
+assert.equal((await call(req(body,{sig:"v1,"+createHmac("sha256",key).update(id+"."+ts+"."+body+" ").digest("base64")}))).status,401);
+console.log("PASS: fail closed, HTTP methods, types, signatures, replay window, size, routing, dedupe, metadata-only, ignored event, tampering");

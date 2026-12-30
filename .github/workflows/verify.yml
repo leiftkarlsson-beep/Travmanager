@@ -1,0 +1,27 @@
+name: TravManager - verifiera kod
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: |
+          set -e
+          for test in tests/*test.mjs; do node "$test"; done
+          node scripts/test-quickpay-webhook.mjs
+          node scripts/test-resend-webhook.mjs
+          node scripts/test-bangz-resend.mjs
+      - run: npm run build
+# This workflow never deploys, sends customer email or activates real payments.

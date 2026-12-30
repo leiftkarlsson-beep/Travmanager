@@ -1,0 +1,15 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const source=readFileSync("app/dashboard.tsx","utf8");
+const nav=source.slice(source.indexOf("<nav>"),source.indexOf("</nav>"));
+const overview=nav.indexOf("<LayoutDashboard/> Översikt</button>");
+const presentation=nav.indexOf('<Users/> Presentation</button>');
+const moduleGroups=nav.indexOf('["Stallet","Hälsa & omsorg"');
+assert.ok(overview>=0&&presentation>overview&&presentation<moduleGroups,"Presentation immediately after Overview, before scrolling module groups");
+assert.equal(nav.match(/<Users\/> Presentation<\/button>/g).length,1);
+assert.ok(nav.includes('disabled={!sid||!canView("horses")}'));
+assert.ok(source.includes('page==="presentation"&&canView("horses")'));
+const portal=readFileSync("app/portal.tsx","utf8");
+assert.ok(portal.includes('session?.user&&billing?.license&&view==="dashboard"'));
+assert.ok(!portal.includes('await sessionLoad();V("account")'));
+console.log("PASS presentation menu placement, access guard, page routing and licensed login navigation");

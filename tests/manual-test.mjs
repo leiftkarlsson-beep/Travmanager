@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import ts from "typescript";
+const content=JSON.parse(readFileSync("app/manual-content.json","utf8"));
+assert.equal(content.length,14);
+const source=readFileSync("app/modules.ts","utf8");
+const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}});
+const {modules}=await import("data:text/javascript;base64,"+Buffer.from(outputText).toString("base64"));
+const text=JSON.stringify(content).toLowerCase();
+for(const m of modules)assert.ok(text.includes(m.name.toLowerCase()),"Missing "+m.name);
+const dash=readFileSync("app/dashboard.tsx","utf8");
+assert.ok(dash.includes('<BookOpen/> Manual'));assert.ok(dash.includes('<ManualDialog onClose={closeManual}/>'));
+const dialog=readFileSync("app/manual-dialog.tsx","utf8");
+assert.ok(dialog.includes('role="dialog"'));assert.ok(dialog.includes('window.print()'));assert.ok(dialog.includes('href="/TravManager_Anvandarmanual.pdf"'));assert.ok(dialog.includes('e.key==="Escape"'));
+assert.equal(readFileSync("public/TravManager_Anvandarmanual.pdf").subarray(0,5).toString(),"%PDF-");
+assert.ok(readFileSync("app/globals.css","utf8").includes(".shell:has(.manual-overlay)>:not(.manual-overlay){display:none!important}"));
+console.log("PASS manual: all "+modules.length+" business modules represented, PDF, popup, close, download and print styles.");

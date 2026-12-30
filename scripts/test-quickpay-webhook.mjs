@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {quickpayWebhook,externalGateway,quickpayWebhookStatus} from '../worker/quickpay-webhook.mjs';
+const enc=new TextEncoder(),secret='synthetic-key-do-not-use',order={ref:'CA123',provider_id:'88',amount:9900},events=new Map();
+const DB={prepare(sql){let v=[];return {bind(...x){v=x;return this},async first(){if(sql.startsWith('SELECT state'))return events.get(v[0]);return v[0]===order.ref&&v[1]===order.provider_id?order:null},async run(){if(sql.startsWith('INSERT'))events.set(v[0],{state:v[3]});return {meta:{changes:1}}}}}};
+const env={DB,CA_QUICKPAY_PRIVATE_KEY:secret,CA_QUICKPAY_ACCOUNT_ID:'101',CA_QUICKPAY_MERCHANT_ID:'42',CA_QUICKPAY_API_KEY:'synthetic'};
+const p={id:88,order_id:'CA123',merchant_id:42,currency:'SEK',acquirer:'swish',test_mode:false,accepted:true,state:'processed',operations:[{type:'capture',amount:9900,pending:false,qp_status_code:'20000'}]};
+const sign=async body=>Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']),enc.encode(body))),x=>x.toString(16).padStart(2,'0')).join('');
+const req=async (obj=p,extra={},bodyOverride)=>{const body=JSON.stringify(obj);return new Request('https://example.invalid/api/webhooks/quickpay',{method:'POST',headers:{'QuickPay-Checksum-Sha256':await sign(body),'QuickPay-Account-ID':'101','QuickPay-Resource-Type':'payment',...extra},body:bodyOverride??body})};
+let calls=0,settled=0;const fetcher=async()=>{calls++;return Response.json(p)},notify=async()=>{settled++};
+const result=async(r,e=env,fetch=fetcher)=>{const x=await quickpayWebhook(r,e,'CA',notify,fetch);return [x.status,await x.json()]};
+assert.equal((await result(new Request('https://example.invalid/')))[0],405);
+assert.equal((await result(await req(),{}))[0],503);
+assert.equal((await result(await req(p,{'QuickPay-Checksum-Sha256':'0'.repeat(64)})))[0],401);
+assert.equal((await result(await req(p,{},JSON.stringify({...p,id:89}))))[0],401);
+assert.equal((await result(await req(p,{'QuickPay-Account-ID':'102'})))[0],403);
+assert.equal((await result(await req({...p,merchant_id:43})))[0],400);
+assert.equal((await result(await req({...p,order_id:'OTHER'})))[1].status,'ignored_unknown_order');
+assert.equal((await result(await req(),env,async()=>new Response('',{status:500})))[0],503);
+assert.equal((await result(await req(),env,async()=>Response.json({...p,merchant_id:43})))[0],409);
+assert.equal((await result(await req()))[1].status,'captured_verified');
+assert.equal((await result(await req()))[1].status,'duplicate');
+assert.equal(calls,1);assert.equal(settled,1);
+for(const [i,change] of [{test_mode:true},{operations:[{...p.operations[0],amount:1}]},{operations:[{...p.operations[0],type:'authorize'}]},{operations:[...p.operations,{type:'refund',pending:false,qp_status_code:'20000'}]}].entries()){
+ assert.equal((await result(await req({...p,annotation:i}),env,async()=>Response.json({...p,...change})))[1].status,'recorded');
+}
+assert.equal(settled,1);
+assert.equal((await result(await req(p,{'Content-Length':'262145'})))[0],413);
+assert.equal((await externalGateway(new Request('https://example.invalid/',{headers:{'oai-authenticated-user-id':'forged'}}),{BANGZ_EXTERNAL_DEPLOYMENT:'true'})).status,403);
+const key='a'.repeat(40);
+assert.equal(await externalGateway(new Request('https://example.invalid/',{headers:{'X-Bangz-Gateway-Secret':key}}),{BANGZ_EXTERNAL_DEPLOYMENT:'true',BANGZ_GATEWAY_SECRET:key}),null);
+assert.equal(await externalGateway(new Request('https://example.invalid/'),{}),null);
+assert.equal(quickpayWebhookStatus(env,'CA').signingConfigured,true);
+console.log('PASS: callback signatures, scope, authoritative provider, capture, duplicate, test/refund/amount/authorization rejection, gateway');

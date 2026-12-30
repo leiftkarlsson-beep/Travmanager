@@ -1,0 +1,41 @@
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync,readdirSync} from "node:fs";
+import ts from "typescript";
+import assert from "node:assert/strict";
+const sql=new DatabaseSync(":memory:");sql.exec("PRAGMA foreign_keys=ON");
+for(const f of readdirSync("drizzle").filter(f=>f.endsWith(".sql")).sort())sql.exec(readFileSync("drizzle/"+f,"utf8").replaceAll("--> statement-breakpoint",""));
+const db={prepare(q){return {bind(...args){const s=sql.prepare(q);return {first:async()=>s.get(...args)||null,all:async()=>({results:s.all(...args)}),run:async()=>({meta:{changes:Number(s.run(...args).changes)}})}}}},async batch(items){sql.exec("BEGIN");try{const results=[];for(const s of items)results.push(await s.run());sql.exec("COMMIT");return results}catch(e){sql.exec("ROLLBACK");throw e}}};
+const blobs=new Map();const bucket={put:async(k,v)=>blobs.set(k,new Uint8Array(v)),get:async k=>blobs.has(k)?{body:blobs.get(k)}:null,delete:async k=>blobs.delete(k)};
+globalThis.tm={env:{DB:db,BUCKET:bucket},user:null,licenses:new Set(["owner","staff","viewer","other","vet"])};
+const imp=async source=>import("data:text/javascript;base64,"+Buffer.from(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString("base64"));
+const route=await imp(readFileSync("app/api/horse-photos/route.ts","utf8").replace('import {env} from "cloudflare:workers";','const env=globalThis.tm.env;').replace('import {getAppUser,activeLicense} from "../../app-auth";','const getAppUser=async()=>globalThis.tm.user;const activeLicense=async(db,id)=>globalThis.tm.licenses.has(id)?{}:null;'));
+const cleanup=await imp(readFileSync("app/cleanup.ts","utf8"));
+const date="2026-12-29T10:00:00Z";
+for(const [id,owner] of [["stable","owner"],["other","other"]])sql.prepare("INSERT INTO stalls VALUES(?,?,?,?,?)").run(id,id,owner,"Amatör",date);
+for(const [id,stall] of [["demo-horse","stable"],["second","stable"],["third","other"]])sql.prepare("INSERT INTO records VALUES(?,?,?,?,?,?)").run(id,stall,"horses","",'{"name":"Test"}',date);
+for(const [email,role,horses] of [["staff","Hästskötare",[]],["viewer","Hästägare",["demo-horse"]],["vet","Veterinär",["demo-horse"]]])sql.prepare("INSERT INTO members VALUES(?,?,?,?,?)").run("stable",email+"@test.invalid",role,"Aktiv",JSON.stringify(horses));
+const login=id=>globalThis.tm.user={userId:id,email:id+"@test.invalid"};
+// Minimal JPEG frame/scan fixture, full valid JPEG generated separately by PIL below.
+const jpeg=Uint8Array.from(Buffer.from(readFileSync("tests/photo-fixture.b64","utf8").trim(),"base64"));
+const call=(method,slot="",body=undefined,stall="stable",horse="demo-horse",origin="https://test.invalid",type="image/jpeg")=>route[method](new Request("https://test.invalid/api/horse-photos?"+new URLSearchParams({stall,horse,...(slot?{slot}:{})}),{method,headers:{origin,"content-type":type},...(body?{body}:{})}));
+assert.equal((await call("GET")) .status,401);login("owner");
+globalThis.tm.licenses.delete("owner");assert.equal((await call("GET")).status,402);globalThis.tm.licenses.add("owner");
+assert.equal((await call("POST","head",jpeg,"stable","demo-horse","https://evil.invalid")).status,403);
+assert.equal((await call("POST","other",jpeg)).status,400);
+assert.equal((await call("POST","head",new Uint8Array([255,216,255,217]))).status,415);
+assert.equal((await call("POST","head",new Uint8Array(5*1024*1024+1))).status,413);
+assert.equal((await call("POST","head",jpeg,"stable","demo-horse","https://test.invalid","image/png")).status,415);
+for(const slot of ["head","side","race"]){assert.equal((await call("POST",slot,jpeg)).status,200);const r=await call("GET",slot);assert.equal(r.status,200);assert.equal(r.headers.get("content-type"),"image/jpeg");assert.equal(r.headers.get("cache-control"),"private, no-store");assert.deepEqual(new Uint8Array(await r.arrayBuffer()),jpeg)}
+assert.equal(blobs.size,3);assert.equal((await (await call("GET")).json()).photos.length,3);
+assert.equal((await call("POST","head",jpeg)).status,200);assert.equal(blobs.size,3);
+assert.equal((await call("GET","head",undefined,"stable","second")).status,404);
+assert.throws(()=>sql.prepare("DELETE FROM records WHERE id=?").run("demo-horse"),/FOREIGN KEY/);
+const plan=await cleanup.plan(db,{admin:true,userId:"owner",email:"owner@test.invalid"},{kinds:["demo"],accounts:[],stall:"stable"});assert.ok(plan.protectedRows.some(r=>r.reason.includes("bilder")));assert.ok(!plan.entries.some(e=>e.row.id==="demo-horse"));
+login("other");assert.equal((await call("GET","head")).status,403);
+login("staff");assert.equal((await call("GET","head")).status,200);assert.equal((await call("POST","head",jpeg)).status,403);
+login("viewer");assert.equal((await call("GET","head")).status,403);assert.equal((await call("GET","head",undefined,"stable","second")).status,403);assert.equal((await call("DELETE","head")).status,403);
+login("vet");assert.equal((await call("GET","race")).status,200);assert.equal((await call("POST","race",jpeg)).status,403);
+globalThis.tm.licenses.delete("owner");assert.equal((await call("GET","race")).status,402);globalThis.tm.licenses.add("owner");
+login("owner");for(const slot of ["head","side","race"]){assert.equal((await call("DELETE",slot)).status,200);assert.equal((await call("GET",slot)).status,404)}
+assert.equal(blobs.size,0);assert.equal((await (await call("GET")).json()).photos.length,0);sql.prepare("DELETE FROM records WHERE id=?").run("demo-horse");
+console.log("PASS horse photos: 3 JPG slots, private file access, size/type validation, replacement, delete, license and cross-stall checks, staff/owner/vet scoping, FK and cleanup protection");

@@ -1,0 +1,1 @@
+ALTER TABLE `tm_horse_pedigrees` ADD `coi_settings` text DEFAULT '{}' NOT NULL;
