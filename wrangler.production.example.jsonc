@@ -9,13 +9,17 @@
   "preview_urls": false,
   "vars": {
     "BANGZ_EXTERNAL_DEPLOYMENT": "true",
-    "TM_TEST_MODE": "true"
+    "TM_TEST_MODE": "true",
+    "CF_ACCESS_TEAM_DOMAIN": "REPLACE_WITH_ACCESS_TEAM_HTTPS_DOMAIN",
+    "CF_ACCESS_AUD": "REPLACE_WITH_PRODUCTION_ACCESS_AUD",
+    "TM_ADMIN_EMAIL": "REPLACE_WITH_APPROVED_ADMIN_EMAIL"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "bangz-travmanager",
-      "database_id": "REPLACE_WITH_REAL_D1_ID"
+      "database_id": "REPLACE_WITH_REAL_D1_ID",
+      "migrations_dir": "drizzle"
     }
   ],
   "no_bundle": true,
@@ -30,7 +34,8 @@
   ],
   "assets": {
     "directory": "dist/client",
-    "run_worker_first": true
+    "run_worker_first": true,
+    "binding": "ASSETS"
   },
   "r2_buckets": [
     {
