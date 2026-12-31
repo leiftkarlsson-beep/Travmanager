@@ -14,7 +14,7 @@ const config = {
   name: 'bangz-travmanager-staging',
   main: 'dist/server/index.js',
   compatibility_date: '2026-05-15',
-  compatibility_flags: ['nodejs_compat'],
+  compatibility_flags: ['nodejs_compat', 'fetch_redirect_error'],
   workers_dev: enableWorkersDev === 'true',
   preview_urls: false,
   vars: { BANGZ_EXTERNAL_DEPLOYMENT: 'true', TM_TEST_MODE: 'true' },
