@@ -22,7 +22,7 @@ const config = {
   r2_buckets: [{ binding: 'BUCKET', bucket_name: bucket }],
   no_bundle: true,
   rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs'] }],
-  assets: { directory: 'dist/client', run_worker_first: true },
+  assets: { directory: 'dist/client', binding: 'ASSETS', run_worker_first: true },
 };
 const team = process.env.TM_ACCESS_TEAM_DOMAIN?.trim();
 const aud = process.env.TM_ACCESS_AUD?.trim();

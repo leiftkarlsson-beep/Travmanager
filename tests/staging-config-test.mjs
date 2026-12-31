@@ -18,6 +18,8 @@ try {
   assert.equal(run({ ...access, TM_ENABLE_WORKERS_DEV: 'true' }).status, 0);
   assert.equal(config().workers_dev, true);
   assert.equal(config().preview_urls, false);
+  assert.equal(config().assets.binding, 'ASSETS');
+  assert.equal(config().assets.run_worker_first, true);
   assert.equal(config().vars.CF_ACCESS_AUD, access.TM_ACCESS_AUD);
   assert.equal(config().vars.CF_ACCESS_TEAM_DOMAIN, access.TM_ACCESS_TEAM_DOMAIN);
   assert.notEqual(run({ ...access, TM_ENABLE_WORKERS_DEV: 'yes' }).status, 0);
