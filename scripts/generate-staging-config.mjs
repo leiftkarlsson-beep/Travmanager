@@ -24,6 +24,12 @@ const config = {
   rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs'] }],
   assets: { directory: 'dist/client', binding: 'ASSETS', run_worker_first: true },
 };
+// Optional administrator identity; never grant a role by default.
+const adminEmail = process.env.TM_ADMIN_EMAIL?.trim().toLowerCase();
+if (adminEmail) {
+  if (adminEmail.length > 254 || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(adminEmail)) throw new Error('Invalid TM_ADMIN_EMAIL.');
+  config.vars.TM_ADMIN_EMAIL = adminEmail;
+}
 const team = process.env.TM_ACCESS_TEAM_DOMAIN?.trim();
 const aud = process.env.TM_ACCESS_AUD?.trim();
 if (Boolean(team) !== Boolean(aud)) throw new Error('Set both Access build variables or neither.');
