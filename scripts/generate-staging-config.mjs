@@ -8,12 +8,14 @@ if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.te
 if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) {
   throw new Error('TM_R2_BUCKET must be a valid R2 bucket name.');
 }
+const enableWorkersDev = process.env.TM_ENABLE_WORKERS_DEV?.trim() || 'false';
+if (!['true', 'false'].includes(enableWorkersDev)) throw new Error('Invalid TM_ENABLE_WORKERS_DEV.');
 const config = {
   name: 'bangz-travmanager-staging',
   main: 'dist/server/index.js',
   compatibility_date: '2026-05-15',
   compatibility_flags: ['nodejs_compat'],
-  workers_dev: false,
+  workers_dev: enableWorkersDev === 'true',
   preview_urls: false,
   vars: { BANGZ_EXTERNAL_DEPLOYMENT: 'true', TM_TEST_MODE: 'true' },
   d1_databases: [{ binding: 'DB', database_name: 'bangz-travmanager-staging', database_id: id, migrations_dir: 'drizzle' }],
@@ -25,6 +27,9 @@ const config = {
 const team = process.env.TM_ACCESS_TEAM_DOMAIN?.trim();
 const aud = process.env.TM_ACCESS_AUD?.trim();
 if (Boolean(team) !== Boolean(aud)) throw new Error('Set both Access build variables or neither.');
+if (enableWorkersDev === 'true' && !(team && aud)) {
+  throw new Error('workers.dev requires both Cloudflare Access settings.');
+}
 if (team && aud) {
   if (!/^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.cloudflareaccess\.com$/.test(team) ||
       !/^[A-Za-z0-9_-]{16,128}$/.test(aud)) throw new Error('Invalid Cloudflare Access settings.');
