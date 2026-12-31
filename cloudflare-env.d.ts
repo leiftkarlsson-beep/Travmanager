@@ -9,6 +9,7 @@ declare namespace Cloudflare {
     TM_QUICKPAY_MERCHANT_ID?: string;
     TM_QUICKPAY_API_KEY?: string;
 
+    ASSETS?: { fetch(request: Request): Promise<Response> };
     DB?: D1Database;
     APP_PASSWORD_PEPPER?: string;
     TM_ADMIN_EMAIL?: string;
