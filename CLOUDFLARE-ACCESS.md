@@ -30,3 +30,13 @@ ofullständig Access-konfiguration ger nekad åtkomst. Den äldre betrodda
 gatewayn stöds fortfarande om Access inte är konfigurerat.
 
 Referens: https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/
+
+## Valfri skyddad workers.dev-testadress
+
+För att använda en workers.dev-adress utan att ändra DNS, ange byggvariabeln
+`TM_ENABLE_WORKERS_DEV=true` tillsammans med `TM_ACCESS_TEAM_DOMAIN` och
+`TM_ACCESS_AUD` för den specifika Access-applikationen. Skriptet avbryter om
+Access-värden saknas. Skapa först en Access-policy för exakt Worker-hostname,
+med endast godkända e-postadresser. Aktivera inte kontoövergripande Access.
+Preview-URL:er är fortsatt avstängda. Kontrollera även obehörig åtkomst innan
+miljön används. Inställningen är inte ett godkännande för skarp drift.
