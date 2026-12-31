@@ -15,7 +15,8 @@ async function token(payload, header = { alg:'RS256', kid:'test-key' }) {
   return data+'.'+Buffer.from(sig).toString('base64url');
 }
 let calls=0;
-const fetchKeys = async url => {
+const fetchKeys = async (url, options) => {
+  assert.equal(options.redirect, 'manual');
   assert.equal(url, env.CF_ACCESS_TEAM_DOMAIN+'/cdn-cgi/access/certs');
   calls++; return Response.json({keys:[jwk]});
 };

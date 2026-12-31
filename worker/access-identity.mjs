@@ -21,7 +21,7 @@ async function keys(issuer, fetcher, now) {
   const cached = keyCache.get(issuer);
   if (cached && now - cached.at < TTL) return cached.keys;
   const response = await fetcher(issuer + '/cdn-cgi/access/certs', {
-    redirect: 'error', signal: AbortSignal.timeout(5000),
+    redirect: 'manual', signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error('keys_unavailable');
   const body = await response.json();

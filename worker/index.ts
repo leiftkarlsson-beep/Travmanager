@@ -17,6 +17,11 @@ const worker = {
     }else{
       const deny=await externalGateway(request,env);if(deny)return deny;
     }
+    // Worker-first routing requires explicitly serving client bundles after authentication.
+    const pathname = new URL(request.url).pathname;
+    if ((request.method === "GET" || request.method === "HEAD") && pathname.startsWith("/_next/static/") && env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.
