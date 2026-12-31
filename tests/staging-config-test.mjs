@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 const script = resolve('scripts/generate-staging-config.mjs');
 const dir = mkdtempSync(join(tmpdir(), 'tm-staging-'));
 const base = { ...process.env, TM_D1_DATABASE_ID: 'b1d0a4e5-96f0-4c1b-9b80-42f80c0b1988' };
-for (const k of ['TM_ENABLE_WORKERS_DEV','TM_ACCESS_TEAM_DOMAIN','TM_ACCESS_AUD','TM_R2_BUCKET']) delete base[k];
+for (const k of ['TM_ENABLE_WORKERS_DEV','TM_ACCESS_TEAM_DOMAIN','TM_ACCESS_AUD','TM_R2_BUCKET','TM_ADMIN_EMAIL']) delete base[k];
 const run = extra => spawnSync(process.execPath, [script], { cwd: dir, env: { ...base, ...extra }, encoding: 'utf8' });
 const config = () => JSON.parse(readFileSync(join(dir, 'wrangler.staging.jsonc'), 'utf8'));
 try {
@@ -22,6 +22,9 @@ try {
   assert.equal(config().assets.run_worker_first, true);
   assert.equal(config().vars.CF_ACCESS_AUD, access.TM_ACCESS_AUD);
   assert.equal(config().vars.CF_ACCESS_TEAM_DOMAIN, access.TM_ACCESS_TEAM_DOMAIN);
+  assert.equal(run({ ...access, TM_ADMIN_EMAIL: 'Admin@Example.com' }).status, 0);
+  assert.equal(config().vars.TM_ADMIN_EMAIL, 'admin@example.com');
+  assert.notEqual(run({ ...access, TM_ADMIN_EMAIL: 'invalid' }).status, 0);
   assert.notEqual(run({ ...access, TM_ENABLE_WORKERS_DEV: 'yes' }).status, 0);
   console.log('Staging configuration tests passed.');
 } finally { rmSync(dir, { recursive: true, force: true }); }
